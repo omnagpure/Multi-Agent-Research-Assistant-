@@ -1,0 +1,2 @@
+# Store text files with Linux line endings (LF) in the repo; Render and Docker run Linux.
+* text=auto eol=lf

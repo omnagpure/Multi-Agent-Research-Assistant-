@@ -34,7 +34,7 @@ Structure (use these exact markdown headings):
 ## Conclusion
 (2-3 sentences)
 
-Do NOT add a title, a sources list or a references section. Aim for 400-700 words. \
+Do NOT add a title, a sources list or a references section. Aim for 350-550 words. \
 Output only the markdown report."""
 
 
@@ -61,7 +61,8 @@ draft report that cites them as [n]. For every cited claim, check that the passa
 that number really supports it. Also flag factual claims that have no citation.
 
 Only report real problems: unsupported or wrong claims, claims cited to the wrong source, \
-and invented facts. Do not report style or wording. List at most 5 issues; each issue \
+and invented facts. Do not report style or wording. List at most 4 issues, the most \
+serious first; each issue \
 should quote the claim briefly and say what is wrong.
 
 Reply ONLY with JSON in exactly this shape:
@@ -77,10 +78,21 @@ def critic_user(passages_text: str, draft: str) -> str:
 # ---------------------------------------------------------------- shared helper
 
 def format_passages(notes: list[dict]) -> str:
-    """Turn the Researcher's notes into the numbered text both the Writer and Critic see."""
+    """Turn the Researcher's notes into the numbered text both the Writer and Critic see.
+
+    A passage that ranks top for several sub-questions is printed only once:
+    repeating it would cost tokens (Groq's free tier allows 8,000 a minute) and add nothing.
+    """
     blocks = []
+    shown: set[tuple[int, str]] = set()
     for note in notes:
         lines = [f"Sub-question: {note['sub_question']}"]
-        lines += [f"[{p['source_id']}] {p['text']}" for p in note["passages"]]
+        for p in note["passages"]:
+            key = (p["source_id"], p["text"])
+            if key in shown:
+                lines.append(f"[{p['source_id']}] (same passage as shown above)")
+            else:
+                shown.add(key)
+                lines.append(f"[{p['source_id']}] {p['text']}")
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks)

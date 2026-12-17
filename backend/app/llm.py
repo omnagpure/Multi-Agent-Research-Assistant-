@@ -53,9 +53,14 @@ class LLM:
         )
         self.model = model
 
-    def _complete(self, system: str, user: str, json_mode: bool) -> str:
+    def _complete(self, system: str, user: str, json_mode: bool, reasoning_effort: str | None) -> str:
         """Send one chat request, retrying with backoff on rate limits and network errors."""
         extra = {"response_format": {"type": "json_object"}} if json_mode else {}
+        # Hidden reasoning tokens count toward Groq's tokens-per-minute limit, so we
+        # keep reasoning low by default and let the Critic ask for more.
+        effort = settings.groq_reasoning_effort if reasoning_effort is None else reasoning_effort
+        if effort:
+            extra["reasoning_effort"] = effort
         for attempt in range(MAX_RETRIES + 1):
             try:
                 response = self.client.chat.completions.create(
@@ -76,17 +81,17 @@ class LLM:
                 time.sleep(wait)
         return ""  # unreachable, keeps type checkers happy
 
-    def chat(self, system: str, user: str) -> str:
-        """Plain text reply."""
-        return self._complete(system, user, json_mode=False)
+    def chat(self, system: str, user: str, reasoning_effort: str | None = None) -> str:
+        """Plain text reply. reasoning_effort=None uses the GROQ_REASONING_EFFORT setting."""
+        return self._complete(system, user, json_mode=False, reasoning_effort=reasoning_effort)
 
-    def chat_json(self, system: str, user: str) -> dict:
+    def chat_json(self, system: str, user: str, reasoning_effort: str | None = None) -> dict:
         """Reply parsed as a JSON object. Raises ValueError if the model returns broken JSON.
 
         The system prompt must mention JSON and describe the expected keys.
         Callers (e.g. the Planner) decide whether to retry or fall back.
         """
-        text = self._complete(system, user, json_mode=True)
+        text = self._complete(system, user, json_mode=True, reasoning_effort=reasoning_effort)
         return parse_json(text)
 
 

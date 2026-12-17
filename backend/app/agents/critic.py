@@ -21,7 +21,8 @@ NUMBER = re.compile(r"(?<![A-Za-z])\d")    # a real number, not the 2 in a name 
 # Sentences about the sources themselves ("the sources do not give a 2030 forecast")
 # are honest statements of a gap, not facts that need a citation.
 ABOUT_SOURCES = re.compile(r"\b(sources?|passages?)\b", re.IGNORECASE)
-MAX_ISSUES = 8  # keeps the Writer's revision prompt small
+MAX_ISSUES = 5  # keeps the Writer's revision prompt small and focused on the worst problems
+CRITIC_REASONING = "medium"
 
 
 def find_citations(text: str) -> list[int]:
@@ -60,7 +61,7 @@ def rule_check(draft: str, source_ids: list[int]) -> list[str]:
         issues.append("The draft has no citations at all.")
     for n in sorted(set(cited) - set(source_ids)):
         issues.append(f"Citation [{n}] does not match any source; only use the numbers given.")
-    for sentence in uncited_number_sentences(draft)[:5]:
+    for sentence in uncited_number_sentences(draft)[:3]:  # leave room in MAX_ISSUES for LLM issues
         issues.append(f'This sentence states a fact with a number but has no citation: "{sentence[:150]}"')
     return issues
 
@@ -68,7 +69,9 @@ def rule_check(draft: str, source_ids: list[int]) -> list[str]:
 def llm_check(llm, passages_text: str, draft: str) -> list[str] | None:
     """Layer 2: the LLM compares claims with their cited passages. None if it gave a bad reply."""
     try:
-        data = llm.chat_json(CRITIC_SYSTEM, critic_user(passages_text, draft))
+        # Fact-checking is the hardest job in the pipeline, so the Critic gets more
+        # thinking time than the other agents ("medium" instead of the default "low").
+        data = llm.chat_json(CRITIC_SYSTEM, critic_user(passages_text, draft), reasoning_effort=CRITIC_REASONING)
     except ValueError as exc:
         logger.warning("Critic LLM returned bad JSON: %s", exc)
         return None

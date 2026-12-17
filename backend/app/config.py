@@ -31,6 +31,9 @@ class Settings:
     groq_api_key: str = os.getenv("GROQ_API_KEY", "")
     groq_model: str = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
     groq_base_url: str = "https://api.groq.com/openai/v1"
+    # How long a reasoning model "thinks" before answering: low / medium / high.
+    # Empty = don't send it (needed for models that aren't reasoning models).
+    groq_reasoning_effort: str = os.getenv("GROQ_REASONING_EFFORT", "low").strip()
 
     # Search fallback (optional)
     tavily_api_key: str = os.getenv("TAVILY_API_KEY", "")

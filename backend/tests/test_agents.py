@@ -4,7 +4,7 @@ from app.agents.critic import find_citations, rule_check, run_critic
 from app.agents.planner import run_planner
 from app.agents.researcher import run_researcher
 from app.agents.writer import run_writer
-from app.prompts import PLANNER_SYSTEM
+from app.prompts import CRITIC_SYSTEM, PLANNER_SYSTEM, format_passages
 from app.state import initial_state
 from tests.fakes import (APPROVE, GOOD_DRAFT, REJECT, FakeLLM, failing_fetch, fake_fetch,
                          fake_search)
@@ -151,6 +151,22 @@ def test_critic_rejects_on_llm_issues():
 def test_critic_rejects_on_rule_issues_even_if_llm_approves():
     update = run_critic(critic_state(GOOD_DRAFT.replace("[2].", "[9].")), FakeLLM(verdicts=[APPROVE]), 2)
     assert update["critique"]["approved"] is False
+
+
+def test_critic_asks_for_more_reasoning():
+    llm = FakeLLM(verdicts=[APPROVE])
+    run_critic(critic_state(GOOD_DRAFT), llm, max_revisions=2)
+    assert llm.efforts[CRITIC_SYSTEM] == "medium"
+
+
+def test_repeated_passage_is_shown_once():
+    shared = {"source_id": 1, "text": "Solar capacity doubled."}
+    notes = [{"sub_question": "Q1", "passages": [shared]},
+             {"sub_question": "Q2", "passages": [shared, {"source_id": 2, "text": "Wind grew."}]}]
+    text = format_passages(notes)
+    assert text.count("Solar capacity doubled.") == 1
+    assert "[1] (same passage as shown above)" in text
+    assert "[2] Wind grew." in text
 
 
 def test_critic_survives_broken_llm_json():

@@ -7,8 +7,11 @@ Why TF-IDF: it's fast, needs no API or GPU, and every score can be explained
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-CHUNK_WORDS = 150    # passage size: big enough to hold a fact, small enough for the LLM prompt
-OVERLAP_WORDS = 30   # overlap so a sentence cut at a boundary still appears whole in one passage
+# Passage size: big enough to hold a fact with its context, small enough that the
+# Writer and Critic prompts fit Groq's free-tier token limit. Shorter passages also
+# make TF-IDF more precise, because each one is about fewer things.
+CHUNK_WORDS = 120
+OVERLAP_WORDS = 20   # overlap so a sentence cut at a boundary still appears whole in one passage
 
 
 def chunk_text(text: str, size: int = CHUNK_WORDS, overlap: int = OVERLAP_WORDS) -> list[str]:

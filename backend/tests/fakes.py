@@ -27,6 +27,7 @@ class FakeLLM:
         self.drafts = list(drafts or [GOOD_DRAFT])
         self.verdicts = list(verdicts or [APPROVE])
         self.calls: list[tuple[str, str]] = []  # (system prompt, user prompt)
+        self.efforts: dict[str, str | None] = {}  # system prompt -> reasoning_effort last used
 
     @staticmethod
     def _next(script: list):
@@ -35,13 +36,15 @@ class FakeLLM:
             raise item
         return item
 
-    def chat(self, system: str, user: str) -> str:
+    def chat(self, system: str, user: str, reasoning_effort: str | None = None) -> str:
         self.calls.append((system, user))
+        self.efforts[system] = reasoning_effort
         assert system == WRITER_SYSTEM, "only the Writer uses plain chat"
         return self._next(self.drafts)
 
-    def chat_json(self, system: str, user: str) -> dict:
+    def chat_json(self, system: str, user: str, reasoning_effort: str | None = None) -> dict:
         self.calls.append((system, user))
+        self.efforts[system] = reasoning_effort
         if system == PLANNER_SYSTEM:
             return self._next(self.plans)
         if system == CRITIC_SYSTEM:
@@ -52,7 +55,9 @@ class FakeLLM:
         return sum(1 for s, _ in self.calls if s == system)
 
 
-PAGE_TEXT = " ".join(["Solar power in India is growing fast and installed capacity keeps rising."] * 30)
+# Short enough (60 words) to be a single passage, so each fake page gives exactly
+# one candidate and both sources reach the top 3, whatever the chunk size.
+PAGE_TEXT = " ".join(["Solar power in India is growing fast and installed capacity keeps rising."] * 5)
 
 
 def fake_search(query: str, k: int = 3) -> list[dict]:
