@@ -30,18 +30,26 @@ def find_citations(text: str) -> list[int]:
     return [int(n) for group in CITATION.findall(text) for n in re.split(r"\s*,\s*", group)]
 
 
-def uncited_number_sentences(draft: str) -> list[str]:
-    """Sentences that contain a digit (a statistic, year, amount...) but no citation."""
-    found = []
+def split_sentences(draft: str) -> list[str]:
+    """The report's sentences, skipping headings and list markers. Also used by the evaluation."""
+    sentences = []
     for line in draft.splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
             continue
-        for sentence in SENTENCE_END.split(LIST_MARKER.sub("", line)):
-            if CITATION.search(sentence) or ABOUT_SOURCES.search(sentence):
-                continue
-            if NUMBER.search(sentence):
-                found.append(sentence.strip())
-    return found
+        sentences += [s.strip() for s in SENTENCE_END.split(LIST_MARKER.sub("", line)) if s.strip()]
+    return sentences
+
+
+def has_citation(sentence: str) -> bool:
+    return bool(CITATION.search(sentence))
+
+
+def uncited_number_sentences(draft: str) -> list[str]:
+    """Sentences that contain a digit (a statistic, year, amount...) but no citation."""
+    return [
+        s for s in split_sentences(draft)
+        if not has_citation(s) and not ABOUT_SOURCES.search(s) and NUMBER.search(s)
+    ]
 
 
 def rule_check(draft: str, source_ids: list[int]) -> list[str]:

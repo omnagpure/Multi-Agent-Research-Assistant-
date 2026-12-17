@@ -1,0 +1,12 @@
+# One research topic per line. Lines starting with # are ignored.
+# Mixed on purpose: energy, health, finance, biology, work, environment, tech, society.
+Impact of electric vehicles on India's power grid
+How are large language models used in healthcare?
+Health effects of microplastics in drinking water
+Future of solar energy in India
+Causes and consequences of the 2008 financial crisis
+How does CRISPR gene editing work and what are its risks?
+Impact of remote work on employee productivity
+Water scarcity in Indian cities: causes and solutions
+Benefits and limitations of quantum computing
+Effects of social media on teenage mental health
