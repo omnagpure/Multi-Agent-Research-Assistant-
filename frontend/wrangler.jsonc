@@ -1,0 +1,10 @@
+// Cloudflare Workers config: serve the static export in out/ as plain files.
+// There's no server code here; the page calls the FastAPI backend directly.
+{
+  "name": "research-assistant",
+  "compatibility_date": "2026-06-01",
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page"
+  }
+}
