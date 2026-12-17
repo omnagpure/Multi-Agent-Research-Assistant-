@@ -6,37 +6,31 @@ import type { AgentName, Source } from "@/lib/api";
 import { clock, domain, plural, slug } from "@/lib/format";
 import type { Result, StationState } from "@/lib/useResearch";
 
-import ReportView, { sectionHeading } from "./ReportView";
+import ReportView from "./ReportView";
 import SourceList from "./SourceList";
 
-const kicker = "font-mono text-[11.5px] uppercase tracking-[0.16em] text-muted";
-const title = "mt-3 font-serif text-[30px] leading-[1.15] font-medium tracking-[-0.01em] text-balance sm:text-[38px]";
+const meta = "text-[13.5px] text-muted";
+const plainHeading = "mt-9 mb-3 text-[15px] font-semibold";
+const title = "mt-2 font-serif text-[30px] leading-[1.15] font-medium tracking-[-0.01em] text-balance sm:text-[38px]";
 
-/** Before any run: what the tool does, in a few lines. */
+/** Before any run: what the tool does, said plainly. */
 export function Intro() {
-  const points = [
-    ["Cited claims", "Every factual sentence links to the web page it came from. Hover a citation to see the source."],
-    ["Checked drafts", "A Critic agent checks each citation by rule and with the LLM, and sends weak drafts back."],
-    ["Plain Markdown", "Download the finished report with its numbered references, ready to edit."],
-  ];
   return (
-    <div>
-      <p className={kicker}>How it works</p>
-      <h2 className={title}>A small research team, made of four agents.</h2>
-      <p className="mt-5 max-w-[60ch] font-serif text-[18px] leading-[1.7] text-ink/85">
-        Ask a question. The <em>Planner</em> splits it into sub-questions, the <em>Researcher</em> searches the web and
-        keeps the passages that match best, the <em>Writer</em> drafts a report from those passages only, and the{" "}
-        <em>Critic</em> fact-checks the draft against them — sending it back for revision when a claim doesn&apos;t hold up.
+    <div className="max-w-[60ch]">
+      <h2 className={title}>Type a topic and get a short report with sources.</h2>
+      <div className="mt-5 space-y-4 font-serif text-[18px] leading-[1.7] text-ink/85">
+        <p>
+          Four AI agents split the work. One plans the questions, one searches the web and reads the pages, one writes
+          the report, and one checks it.
+        </p>
+        <p>
+          If the checker finds a claim that doesn&apos;t match its source, the report goes back to be fixed. Every fact
+          links to the page it came from, so you can check it yourself.
+        </p>
+      </div>
+      <p className="mt-8 text-[14px] text-muted">
+        Pick one of the examples above to see it in action. A run usually takes 1 to 3 minutes.
       </p>
-      <ol className="mt-10 grid gap-6 border-t border-rule pt-6 sm:grid-cols-3">
-        {points.map(([head, body], i) => (
-          <li key={head}>
-            <span className="font-mono text-[11px] text-accent">0{i + 1}</span>
-            <h3 className="mt-1 text-[15px] font-semibold">{head}</h3>
-            <p className="mt-1 text-[14px] leading-relaxed text-muted">{body}</p>
-          </li>
-        ))}
-      </ol>
     </div>
   );
 }
@@ -56,12 +50,12 @@ export function WorkingDraft(props: {
 
   return (
     <div>
-      <p className={kicker}>
-        Working draft · <span className="tabular-nums">{clock(elapsed)}</span>
+      <p className={meta}>
+        Working on it · <span className="font-mono text-[12.5px] tabular-nums">{clock(elapsed)}</span>
       </p>
       <h2 className={title}>{topic}</h2>
 
-      <h3 className={`${sectionHeading} mt-10`}>Outline</h3>
+      <h3 className={`${plainHeading} mt-10`}>Questions to answer</h3>
       {outline.length > 0 ? (
         <ol className="space-y-2 font-serif text-[17px] leading-snug">
           {outline.map((question, i) => (
@@ -72,12 +66,12 @@ export function WorkingDraft(props: {
           ))}
         </ol>
       ) : (
-        <Placeholder lines={3} caption="The Planner is breaking the topic into sub-questions…" />
+        <Placeholder lines={3} caption="Breaking the topic into smaller questions…" />
       )}
 
       {stations.researcher !== "idle" && (
         <>
-          <h3 className={sectionHeading}>Sources gathered{gathered.length > 0 && ` · ${gathered.length}`}</h3>
+          <h3 className={plainHeading}>Sources found{gathered.length > 0 && ` (${gathered.length})`}</h3>
           {gathered.length > 0 ? (
             <ul className="flex flex-wrap gap-2">
               {gathered.map((s) => (
@@ -87,22 +81,22 @@ export function WorkingDraft(props: {
               ))}
             </ul>
           ) : (
-            <Placeholder lines={2} caption="The Researcher is searching the web and reading pages…" />
+            <Placeholder lines={2} caption="Searching the web and reading pages…" />
           )}
         </>
       )}
 
       {(writing || checking) && (
         <>
-          <h3 className={sectionHeading}>Draft</h3>
+          <h3 className={plainHeading}>Draft</h3>
           <Placeholder
             lines={5}
             caption={
               checking
-                ? "The Critic is checking every claim against its source…"
+                ? "Checking each claim against the page it came from…"
                 : revisions > 0 || stations.critic === "issues"
-                  ? "The Writer is revising the draft to fix the Critic's notes…"
-                  : "The Writer is drafting from the selected passages…"
+                  ? "Fixing the problems the checker found…"
+                  : "Writing the first draft…"
             }
           />
         </>
@@ -149,7 +143,7 @@ export function FinalReport({ topic, result, elapsed, criticNotes }: { topic: st
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className={kicker}>Research report · {today}</p>
+        <p className={meta}>{today}</p>
         <span className="flex gap-2">
           <button onClick={copy} className="border border-ink px-3 py-1.5 text-[13px] font-medium hover:bg-ink hover:text-paper">
             {copied ? "Copied" : "Copy Markdown"}
@@ -173,9 +167,9 @@ export function FinalReport({ topic, result, elapsed, criticNotes }: { topic: st
 
         {!result.approved && criticNotes.length > 0 && (
           <aside className="mt-10 border-l-2 border-warn bg-paper/60 px-5 py-4">
-            <p className="font-mono text-[11.5px] tracking-[0.14em] text-warn uppercase">Critic&apos;s open notes</p>
+            <p className="text-[15px] font-semibold text-warn">Still not fully checked</p>
             <p className="mt-1 text-[13.5px] text-muted">
-              The revision limit was reached before these were resolved. Read the related claims with care.
+              The checker still had these concerns after the last rewrite, so double-check these parts yourself.
             </p>
             <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[14px] leading-snug">
               {criticNotes.map((note, i) => (
@@ -195,7 +189,7 @@ function Verdict({ approved, open }: { approved: boolean; open: number }) {
   const look = approved ? "border-good text-good" : "border-warn text-warn";
   return (
     <span className={`border-[1.5px] px-2 py-1 font-mono text-[11px] font-medium tracking-[0.12em] uppercase ${look}`}>
-      {approved ? "✓ Verified by Critic" : `${plural(open, "open issue")}`}
+      {approved ? "✓ Passed fact-check" : `${plural(open, "open issue")}`}
     </span>
   );
 }

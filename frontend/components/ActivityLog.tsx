@@ -31,9 +31,9 @@ export default function ActivityLog({ log }: { log: LogEntry[] }) {
       <ol className="space-y-3" aria-live="polite">
         {entries.map((entry) => (
           <li key={entry.id} className="border-l border-rule pl-3">
-            <div className="flex gap-3 font-mono text-[11px] tracking-wide text-faint uppercase">
-              <span className="tabular-nums">{clock(entry.at)}</span>
-              <span className="text-muted">{entry.agent}</span>
+            <div className="flex gap-3 text-[12px] text-faint">
+              <span className="font-mono tabular-nums">{clock(entry.at)}</span>
+              <span className="font-medium text-muted capitalize">{entry.agent}</span>
             </div>
             <p className="mt-0.5 text-[13.5px] leading-snug">{entry.message}</p>
             {entry.details && entry.details.length > 0 && (

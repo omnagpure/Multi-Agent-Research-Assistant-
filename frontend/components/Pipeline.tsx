@@ -5,10 +5,10 @@ import type { StationState } from "@/lib/useResearch";
 // revision loop marked by a bracket that counts revisions as they happen.
 
 const STATIONS: { agent: AgentName; name: string; does: string }[] = [
-  { agent: "planner", name: "Planner", does: "Breaks the topic into 3–5 sub-questions" },
-  { agent: "researcher", name: "Researcher", does: "Searches, reads pages, ranks passages with TF-IDF" },
-  { agent: "writer", name: "Writer", does: "Writes only from those passages and cites every claim" },
-  { agent: "critic", name: "Critic", does: "Checks citations by rule, then fact-checks with the LLM" },
+  { agent: "planner", name: "Planner", does: "Splits your topic into 3 to 5 smaller questions" },
+  { agent: "researcher", name: "Researcher", does: "Searches the web, reads the pages and keeps the most relevant parts" },
+  { agent: "writer", name: "Writer", does: "Writes the report from those parts only, with a source for each fact" },
+  { agent: "critic", name: "Critic", does: "Checks each fact against its source and sends the draft back if needed" },
 ];
 
 type Props = {
@@ -95,7 +95,7 @@ function LoopBracket({ revisions, max, active }: { revisions: number; max: numbe
     <div aria-hidden className="pointer-events-none absolute top-[10px] right-0 bottom-[22px] flex items-center">
       <span className={`h-full w-4 rounded-r-md border-y border-r ${used ? "border-accent" : "border-faint"} ${active ? "animate-pulse" : ""}`} />
       <span className={`ml-1 font-mono text-[10px] tracking-wide [writing-mode:vertical-rl] ${used ? "text-accent" : "text-faint"}`}>
-        {used ? `revised ${revisions}/${max}` : `revise ≤ ${max}`}
+        {used ? `rewrite ${revisions} of ${max}` : `up to ${max} rewrites`}
       </span>
     </div>
   );

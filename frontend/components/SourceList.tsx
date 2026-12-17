@@ -9,7 +9,7 @@ export default function SourceList({ sources }: { sources: Source[] }) {
 
   return (
     <section className="mt-12">
-      <h3 className={sectionHeading}>References</h3>
+      <h3 className={sectionHeading}>Sources</h3>
       <ol className="space-y-2">
         {sources.map((source) => (
           <li
