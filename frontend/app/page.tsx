@@ -5,7 +5,10 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import AgentTimeline, { type Step } from "@/components/AgentTimeline";
 import ReportView from "@/components/ReportView";
 import SourceList from "@/components/SourceList";
-import { checkHealth, streamResearch, type StreamEvent } from "@/lib/api";
+import { API_URL, checkHealth, streamResearch, type StreamEvent } from "@/lib/api";
+
+// Running against a backend on this computer? Then "free hosting is waking up" would be misleading.
+const IS_LOCAL = /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(API_URL);
 
 type Result = Extract<StreamEvent, { type: "result" }>;
 type ServerState = "checking" | "waking" | "ready" | "down";
@@ -91,6 +94,18 @@ export default function Home() {
     }
     if (chosen) setTopic(chosen);
 
+    // The backend may have come back (or woken up) since the page loaded: check again
+    // instead of making the user refresh.
+    if (server !== "ready") {
+      if (await checkHealth()) {
+        setServer("ready");
+      } else {
+        setServer("down");
+        setError(IS_LOCAL ? `Can't reach the backend at ${API_URL}. Is it running?` : "The server isn't responding. Please try again in a minute.");
+        return;
+      }
+    }
+
     setSteps([]);
     setResult(null);
     setError(null);
@@ -157,7 +172,7 @@ export default function Home() {
             Cancel
           </button>
         ) : (
-          <button type="submit" className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700 disabled:opacity-50" disabled={server === "down"}>
+          <button type="submit" className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700 disabled:opacity-50">
             Research
           </button>
         )}
@@ -228,14 +243,16 @@ function ServerBanner({ state }: { state: ServerState }) {
   if (state === "waking") {
     return (
       <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-        Waking up the server (free hosting), ~30–60 seconds…
+        {IS_LOCAL ? "Connecting to the local backend…" : "Waking up the server (free hosting), ~30–60 seconds…"}
       </p>
     );
   }
   if (state === "down") {
     return (
       <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
-        The server isn&apos;t responding right now. Please refresh in a minute.
+        {IS_LOCAL
+          ? `Can't reach the backend at ${API_URL}. Start it, then click Research.`
+          : "The server isn't responding right now. Click Research to try again."}
       </p>
     );
   }
