@@ -1,24 +1,34 @@
 import type { Source } from "@/lib/api";
+import { domain } from "@/lib/format";
 
-/** Numbered sources. Each item has id="source-n" so a [n] citation in the report can jump to it. */
+import { sectionHeading } from "./ReportView";
+
+/** Numbered references. Each has id="source-n" so a [n] citation in the report can jump to it. */
 export default function SourceList({ sources }: { sources: Source[] }) {
   if (sources.length === 0) return null;
 
   return (
-    <section>
-      <h2 className="mb-2 text-lg font-semibold">Sources</h2>
+    <section className="mt-12">
+      <h3 className={sectionHeading}>References</h3>
       <ol className="space-y-2">
         {sources.map((source) => (
           <li
             key={source.id}
             id={`source-${source.id}`}
-            className="scroll-mt-24 rounded-lg p-2 text-sm transition-colors target:bg-yellow-100 dark:target:bg-yellow-900/40"
+            className="reference -mx-2 grid scroll-mt-24 grid-cols-[2.5rem_1fr] px-2 py-1.5"
           >
-            <span className="mr-2 font-mono font-semibold">[{source.id}]</span>
-            <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:underline dark:text-blue-400">
-              {source.title}
-            </a>
-            <div className="truncate pl-8 text-xs text-slate-500">{source.url}</div>
+            <span className="pt-[3px] font-mono text-[13px] text-accent">[{source.id}]</span>
+            <div className="min-w-0">
+              <a
+                href={source.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-serif text-[16.5px] leading-snug underline decoration-rule underline-offset-[3px] hover:decoration-ink"
+              >
+                {source.title}
+              </a>
+              <div className="mt-0.5 truncate font-mono text-[11.5px] text-muted">{domain(source.url)}</div>
+            </div>
           </li>
         ))}
       </ol>

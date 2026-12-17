@@ -1,260 +1,213 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useState } from "react";
 
-import AgentTimeline, { type Step } from "@/components/AgentTimeline";
-import ReportView from "@/components/ReportView";
-import SourceList from "@/components/SourceList";
-import { API_URL, checkHealth, streamResearch, type StreamEvent } from "@/lib/api";
+import ActivityLog from "@/components/ActivityLog";
+import Pipeline from "@/components/Pipeline";
+import { FinalReport, Intro, WorkingDraft } from "@/components/Sheet";
+import { IS_LOCAL, type AgentName } from "@/lib/api";
+import { clock } from "@/lib/format";
+import { useResearch, type ServerState, type StationState } from "@/lib/useResearch";
 
-// Running against a backend on this computer? Then "free hosting is waking up" would be misleading.
-const IS_LOCAL = /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(API_URL);
-
-type Result = Extract<StreamEvent, { type: "result" }>;
-type ServerState = "checking" | "waking" | "ready" | "down";
+const REPO_URL = "https://github.com/omnagpure/Multi-Agent-Research-Assistant-";
 
 const EXAMPLES = [
   "Impact of electric vehicles on India's power grid",
   "How are large language models used in healthcare?",
-  "Benefits and risks of microplastics research findings",
+  "Health effects of microplastics in drinking water",
   "Future of solar energy in India",
 ];
 
 export default function Home() {
+  const research = useResearch();
   const [topic, setTopic] = useState("");
-  const [server, setServer] = useState<ServerState>("checking");
-  const [running, setRunning] = useState(false);
-  const [steps, setSteps] = useState<Step[]>([]);
-  const [result, setResult] = useState<Result | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [elapsed, setElapsed] = useState(0);
-  const abortRef = useRef<AbortController | null>(null);
-  const stepId = useRef(0);
+  const [activeTopic, setActiveTopic] = useState("");
 
-  // Wake the backend as soon as the page opens. Render's free server sleeps after
-  // inactivity and takes ~30-60 s to start, so tell the user instead of looking broken.
-  useEffect(() => {
-    let cancelled = false;
-    const slowTimer = setTimeout(() => !cancelled && setServer((s) => (s === "checking" ? "waking" : s)), 3000);
-    (async () => {
-      for (let attempt = 0; attempt < 4 && !cancelled; attempt++) {
-        if (await checkHealth()) {
-          if (!cancelled) setServer("ready");
-          clearTimeout(slowTimer);
-          return;
-        }
-        await new Promise((r) => setTimeout(r, 5000));
-      }
-      if (!cancelled) setServer("down");
-    })();
-    return () => {
-      cancelled = true;
-      clearTimeout(slowTimer);
-    };
-  }, []);
-
-  // A running clock, so long waits (Groq's free-tier rate limit) don't look frozen.
-  useEffect(() => {
-    if (!running) return;
-    const start = Date.now();
-    const timer = setInterval(() => setElapsed(Math.round((Date.now() - start) / 1000)), 1000);
-    return () => clearInterval(timer);
-  }, [running]);
-
-  function handleEvent(event: StreamEvent) {
-    if (event.type === "status") {
-      // An agent started: add a "working" step.
-      const step: Step = { id: stepId.current++, agent: event.agent, state: "running", message: event.message };
-      setSteps((prev) => [...prev, step]);
-    } else if (event.type === "agent") {
-      // An agent finished: update its running step with what it did.
-      const data = event.data;
-      const details = (event.agent === "planner" ? data.sub_questions : data.issues) as string[] | undefined;
-      const tone = event.agent === "critic" ? (data.approved ? "good" : "warn") : undefined;
-      setSteps((prev) =>
-        prev.map((s) =>
-          s.agent === event.agent && s.state === "running"
-            ? { ...s, state: "done", message: event.message, details, tone }
-            : s,
-        ),
-      );
-    } else if (event.type === "result") {
-      setResult(event);
-    } else if (event.type === "error") {
-      setError(event.message);
-    }
+  function start(text: string) {
+    setTopic(text);
+    setActiveTopic(text.trim());
+    research.run(text);
   }
 
-  async function runResearch(e?: FormEvent, chosen?: string) {
-    e?.preventDefault();
-    const text = (chosen ?? topic).trim();
-    if (text.length < 5 || text.length > 200) {
-      setError("Please enter a topic between 5 and 200 characters.");
-      return;
-    }
-    if (chosen) setTopic(chosen);
-
-    // The backend may have come back (or woken up) since the page loaded: check again
-    // instead of making the user refresh.
-    if (server !== "ready") {
-      if (await checkHealth()) {
-        setServer("ready");
-      } else {
-        setServer("down");
-        setError(IS_LOCAL ? `Can't reach the backend at ${API_URL}. Is it running?` : "The server isn't responding. Please try again in a minute.");
-        return;
-      }
-    }
-
-    setSteps([]);
-    setResult(null);
-    setError(null);
-    setElapsed(0);
-    setRunning(true);
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    let finished = false;
-    try {
-      await streamResearch(
-        text,
-        (event) => {
-          if (event.type === "result" || event.type === "error") finished = true;
-          handleEvent(event);
-        },
-        controller.signal,
-      );
-      if (!finished) setError("The connection was lost before the report was finished. Please try again.");
-    } catch (err) {
-      if (controller.signal.aborted) setError("Research cancelled.");
-      else setError(err instanceof Error && err.message !== "Failed to fetch" ? err.message : "Could not reach the server. Please try again.");
-    } finally {
-      setRunning(false);
-      // Any step still "working" didn't finish.
-      setSteps((prev) => prev.map((s) => (s.state === "running" ? { ...s, state: "failed" } : s)));
-    }
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    start(topic);
   }
 
-  function downloadMarkdown() {
-    if (!result) return;
-    const blob = new Blob([result.markdown], { type: "text/markdown" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${topic.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60) || "report"}.md`;
-    link.click();
-    URL.revokeObjectURL(url);
-  }
+  const started = research.running || research.log.length > 0;
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-8">
-      <header className="mb-6">
-        <h1 className="text-3xl font-bold tracking-tight">Multi-Agent Research Assistant</h1>
-        <p className="mt-1 text-slate-600 dark:text-slate-400">
-          Four AI agents plan, research, write and fact-check a short report. Every claim links to its source.
-        </p>
-      </header>
+    <>
+      <Masthead server={research.server} stations={research.stations} />
 
-      <ServerBanner state={server} />
+      <main className="flex-1">
+        <section className="mx-auto max-w-[1180px] px-5 pt-12 pb-10 sm:pt-16">
+          <h1 className="sr-only">Multi-Agent Research Assistant</h1>
+          <p className="font-mono text-[11.5px] tracking-[0.16em] text-muted uppercase">Research question</p>
 
-      <form onSubmit={runResearch} className="flex flex-col gap-2 sm:flex-row">
-        <input
-          value={topic}
-          onChange={(e) => setTopic(e.target.value)}
-          maxLength={200}
-          placeholder="Enter a research topic, e.g. Impact of EVs on India's power grid"
-          aria-label="Research topic"
-          className="flex-1 rounded-lg border border-slate-300 bg-white px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:border-slate-600 dark:bg-slate-900 dark:focus:ring-blue-900"
-          disabled={running}
-        />
-        {running ? (
-          <button type="button" onClick={() => abortRef.current?.abort()} className="rounded-lg border border-slate-300 px-6 py-3 font-medium hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-800">
-            Cancel
-          </button>
-        ) : (
-          <button type="submit" className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700 disabled:opacity-50">
-            Research
-          </button>
-        )}
-      </form>
-
-      <div className="mt-3 flex flex-wrap gap-2 text-sm">
-        <span className="text-slate-500">Try:</span>
-        {EXAMPLES.map((example) => (
-          <button
-            key={example}
-            type="button"
-            disabled={running}
-            onClick={() => runResearch(undefined, example)}
-            className="rounded-full border border-slate-300 px-3 py-1 text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            {example}
-          </button>
-        ))}
-      </div>
-
-      {error && (
-        <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
-          {error}
-        </p>
-      )}
-
-      {(steps.length > 0 || result) && (
-        <div className="mt-8 grid gap-8 lg:grid-cols-[340px_1fr]">
-          <aside>
-            <h2 className="mb-3 flex items-baseline justify-between text-lg font-semibold">
-              Agents
-              {(running || elapsed > 0) && <span className="text-sm font-normal text-slate-500">{elapsed}s</span>}
-            </h2>
-            <AgentTimeline steps={steps} />
-            {running && elapsed > 40 && (
-              <p className="mt-3 text-xs text-slate-500">
-                Runs take 1–3 minutes: the free AI tier limits how fast we can send requests.
-              </p>
-            )}
-          </aside>
-
-          <section className="min-w-0">
-            {result ? (
-              <div className="space-y-8">
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-100 p-3 text-sm dark:bg-slate-800">
-                  <span>
-                    {result.approved ? "✓ Approved by the Critic" : "⚠ Finished with open Critic issues"} ·{" "}
-                    {result.revisions} revision{result.revisions === 1 ? "" : "s"} · {result.sources.length} sources
-                  </span>
-                  <button onClick={downloadMarkdown} className="rounded-md bg-slate-800 px-3 py-1.5 text-white hover:bg-slate-700 dark:bg-slate-200 dark:text-slate-900">
-                    Download .md
-                  </button>
-                </div>
-                <ReportView report={result.report} sources={result.sources} />
-                <SourceList sources={result.sources} />
-              </div>
+          <form onSubmit={submit} className="mt-3 flex flex-col gap-3 border-b-2 border-ink pb-3 sm:flex-row sm:items-end">
+            <input
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              maxLength={200}
+              disabled={research.running}
+              placeholder="What should the agents investigate?"
+              aria-label="Research question"
+              className="min-w-0 flex-1 bg-transparent font-serif text-[23px] leading-tight outline-none placeholder:text-faint placeholder:italic disabled:text-muted sm:text-[34px]"
+            />
+            {research.running ? (
+              <button type="button" onClick={research.cancel} className="shrink-0 border border-ink px-5 py-2.5 text-[14px] font-medium hover:bg-ink hover:text-paper">
+                Stop
+              </button>
             ) : (
-              running && <p className="text-slate-500">The report will appear here when the agents finish.</p>
+              <button type="submit" className="shrink-0 bg-ink px-5 py-2.5 text-[14px] font-medium text-paper transition-colors hover:bg-accent">
+                Run research →
+              </button>
             )}
-          </section>
+          </form>
+
+          <div className="mt-3 flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-[14px] text-muted">
+            <span className="mr-1">Try</span>
+            {EXAMPLES.map((example, i) => (
+              <span key={example}>
+                <button
+                  type="button"
+                  disabled={research.running}
+                  onClick={() => start(example)}
+                  className="underline decoration-rule underline-offset-[3px] hover:text-ink hover:decoration-ink disabled:no-underline disabled:opacity-50"
+                >
+                  {example}
+                </button>
+                {i < EXAMPLES.length - 1 && <span className="ml-1.5 text-faint">·</span>}
+              </span>
+            ))}
+          </div>
+
+          {research.server === "waking" && !IS_LOCAL && (
+            <p className="mt-5 font-serif text-[15px] text-warn italic">
+              The free server is waking up. The first request takes about 30–60 seconds.
+            </p>
+          )}
+          {research.error && (
+            <p role="alert" className="mt-5 border-l-2 border-accent bg-sheet px-4 py-3 text-[14px]">
+              {research.error}
+            </p>
+          )}
+        </section>
+
+        {/* Phones: pipeline, then the report, then the log. Wide screens: pipeline and log
+            in a left column, the report beside them. */}
+        <section className="mx-auto grid max-w-[1180px] gap-10 px-5 pb-20 lg:grid-cols-[330px_1fr] lg:grid-rows-[auto_1fr]">
+          <div className="lg:col-start-1 lg:row-start-1">
+            <Panel title="Pipeline" aside={started ? <span className="tabular-nums">{clock(research.elapsed)}</span> : "LangGraph"}>
+              <Pipeline stations={research.stations} revisions={research.revisions} />
+            </Panel>
+          </div>
+
+          <div className="max-lg:row-start-3 lg:col-start-1 lg:row-start-2">
+            <Panel title="Activity">
+              <ActivityLog log={research.log} />
+              {research.running && research.elapsed > 45 && (
+                <p className="mt-4 text-[12.5px] leading-snug text-muted">
+                  Runs take 1–3 minutes: the free AI tier limits how many words we can send per minute, so revisions wait
+                  their turn.
+                </p>
+              )}
+            </Panel>
+          </div>
+
+          <article className="min-h-[560px] border border-rule bg-sheet px-6 py-9 shadow-[0_1px_0_rgba(29,28,25,0.04),0_24px_48px_-32px_rgba(29,28,25,0.3)] max-lg:row-start-2 sm:px-12 sm:py-12 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+            {research.result ? (
+              <FinalReport topic={activeTopic} result={research.result} elapsed={research.elapsed} criticNotes={research.criticNotes} />
+            ) : started ? (
+              <WorkingDraft
+                topic={activeTopic}
+                elapsed={research.elapsed}
+                outline={research.outline}
+                gathered={research.gathered}
+                stations={research.stations}
+                revisions={research.revisions}
+              />
+            ) : (
+              <Intro />
+            )}
+          </article>
+        </section>
+      </main>
+
+      <footer className="border-t border-rule">
+        <div className="mx-auto flex max-w-[1180px] flex-col gap-1 px-5 py-5 font-mono text-[11.5px] text-muted sm:flex-row sm:justify-between">
+          <span>Planner → Researcher → Writer ⇄ Critic</span>
+          <span>
+            Python · LangGraph · FastAPI · Next.js · Groq — built by{" "}
+            <a href="https://github.com/omnagpure" className="underline decoration-rule underline-offset-2 hover:text-ink">
+              Om Nagpure
+            </a>
+          </span>
         </div>
-      )}
-    </main>
+      </footer>
+    </>
   );
 }
 
-function ServerBanner({ state }: { state: ServerState }) {
-  if (state === "waking") {
-    return (
-      <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-        {IS_LOCAL ? "Connecting to the local backend…" : "Waking up the server (free hosting), ~30–60 seconds…"}
-      </p>
-    );
-  }
-  if (state === "down") {
-    return (
-      <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
-        {IS_LOCAL
-          ? `Can't reach the backend at ${API_URL}. Start it, then click Research.`
-          : "The server isn't responding right now. Click Research to try again."}
-      </p>
-    );
-  }
-  return null;
+function Masthead({ server, stations }: { server: ServerState; stations: Record<AgentName, StationState> }) {
+  return (
+    <header className="border-b border-rule">
+      <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-4 px-5 py-3.5">
+        <div className="flex min-w-0 items-center gap-3">
+          <Mark stations={stations} />
+          <span className="truncate text-[15px] font-semibold tracking-tight">
+            <span className="sm:hidden">Research Assistant</span>
+            <span className="max-sm:hidden">Multi-Agent Research Assistant</span>
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-5 font-mono text-[11.5px] whitespace-nowrap text-muted">
+          <ServerStatus state={server} />
+          <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="hidden hover:text-ink sm:inline">
+            Source ↗
+          </a>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/** The logo is the pipeline: four squares, one per agent; the one working lights up. */
+function Mark({ stations }: { stations: Record<AgentName, StationState> }) {
+  const order: AgentName[] = ["planner", "researcher", "writer", "critic"];
+  return (
+    <span aria-hidden className="grid grid-cols-2 gap-[3px]">
+      {order.map((agent) => (
+        <span key={agent} className={`h-[7px] w-[7px] transition-colors ${stations[agent] === "running" ? "bg-accent" : "bg-ink"}`} />
+      ))}
+    </span>
+  );
+}
+
+function ServerStatus({ state }: { state: ServerState }) {
+  const look: Record<ServerState, [string, string]> = {
+    checking: ["bg-faint", "checking backend"],
+    waking: ["bg-warn animate-pulse", IS_LOCAL ? "connecting" : "waking server"],
+    ready: ["bg-good", "backend online"],
+    down: ["bg-accent", "backend offline"],
+  };
+  const [dot, label] = look[state];
+  return (
+    <span className="flex items-center gap-2">
+      <span className={`h-[7px] w-[7px] rounded-full ${dot}`} />
+      {label}
+    </span>
+  );
+}
+
+function Panel({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="border-t-2 border-ink pt-3">
+      <div className="mb-5 flex items-baseline justify-between font-mono text-[11px] tracking-[0.16em] uppercase">
+        <span className="font-medium">{title}</span>
+        <span className="text-muted">{aside}</span>
+      </div>
+      {children}
+    </div>
+  );
 }

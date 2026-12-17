@@ -1,26 +1,56 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* "Paper and ink": a warm page, near-black ink and one accent colour,
+   used only for citations and for whatever is happening right now. */
+@theme {
+  --color-paper: #f4f1e8;
+  --color-sheet: #fffdf7;
+  --color-ink: #1d1c19;
+  --color-muted: #6c675c;
+  --color-faint: #a29c8e;
+  --color-rule: #ded7c6;
+  --color-accent: #b4381a;
+  --color-good: #2f6a3e;
+  --color-warn: #9a640f;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-plex-sans), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+/* Jumping to a reference (#source-3) briefly marks it, like a highlighter. */
+@keyframes mark {
+  from {
+    background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}
+.reference:target {
+  animation: mark 2.4s ease-out;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .reference:target {
+    animation: none;
+  }
 }

@@ -2,6 +2,9 @@
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
+// Backend on this computer? Then "free hosting is waking up" messages would be misleading.
+export const IS_LOCAL = /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(API_URL);
+
 export type AgentName = "planner" | "researcher" | "writer" | "critic";
 
 export type Source = { id: number; url: string; title: string };
