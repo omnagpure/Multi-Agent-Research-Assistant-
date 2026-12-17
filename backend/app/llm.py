@@ -19,7 +19,11 @@ logger = logging.getLogger(__name__)
 
 MAX_RETRIES = 4          # attempts after the first one, for rate limits / network blips
 BASE_DELAY_SECONDS = 2   # wait 2s, 4s, 8s, 16s between retries (exponential backoff)
-MAX_DELAY_SECONDS = 60
+MAX_DELAY_SECONDS = 60  # if Groq asks us to wait longer than this, give up instead
+
+
+class QuotaExhaustedError(RuntimeError):
+    """Groq's limit won't reset soon (e.g. the daily request quota is used up)."""
 
 
 def _retry_delay(exc: Exception, attempt: int) -> float:
@@ -32,7 +36,7 @@ def _retry_delay(exc: Exception, attempt: int) -> float:
     response = getattr(exc, "response", None)
     if response is not None:
         try:
-            return min(float(response.headers.get("retry-after", "")) + 0.5, MAX_DELAY_SECONDS)
+            return float(response.headers.get("retry-after", "")) + 0.5
         except ValueError:
             pass
     return BASE_DELAY_SECONDS * 2**attempt
@@ -77,6 +81,10 @@ class LLM:
                 if attempt == MAX_RETRIES:
                     raise
                 wait = _retry_delay(exc, attempt)
+                if wait > MAX_DELAY_SECONDS:
+                    # A per-minute limit resets within a minute; a longer wait means the
+                    # daily quota is gone, and retrying would only keep the user waiting.
+                    raise QuotaExhaustedError(f"Groq asked us to wait {wait:.0f}s") from exc
                 logger.warning("LLM call failed (%s), retrying in %.0fs", type(exc).__name__, wait)
                 time.sleep(wait)
         return ""  # unreachable, keeps type checkers happy
