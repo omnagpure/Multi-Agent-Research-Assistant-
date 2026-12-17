@@ -58,3 +58,25 @@ def rank_passages(query: str, passages: list[dict], top_k: int = 3) -> list[dict
         for score, i in ranked[:top_k]
         if score > 0
     ]
+
+
+def limit_per_source(ranked: list[dict], top_k: int, max_per_source: int, key: str = "url") -> list[dict]:
+    """Pick top_k passages from a best-first list, at most max_per_source from any one source.
+
+    Without this, one long page that matches well can fill every slot, and the
+    report ends up citing a single website. If there aren't enough other sources,
+    the remaining slots are filled with the best leftovers, so we never return
+    fewer passages than we could.
+    """
+    picked, leftovers = [], []
+    per_source: dict[str, int] = {}
+    for passage in ranked:
+        source = passage[key]
+        if per_source.get(source, 0) < max_per_source:
+            picked.append(passage)
+            per_source[source] = per_source.get(source, 0) + 1
+        else:
+            leftovers.append(passage)
+        if len(picked) == top_k:
+            return picked
+    return picked + leftovers[: top_k - len(picked)]

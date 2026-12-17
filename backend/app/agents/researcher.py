@@ -6,10 +6,11 @@ search_fn and fetch_fn are passed in (instead of imported) so tests can use fake
 from concurrent.futures import ThreadPoolExecutor
 
 from app.state import ResearchState, make_event
-from app.tools.retrieval import chunk_text, rank_passages
+from app.tools.retrieval import chunk_text, limit_per_source, rank_passages
 
 RESULTS_PER_QUESTION = 3
 PASSAGES_PER_QUESTION = 3
+MAX_PASSAGES_PER_SOURCE = 2  # so one long page can't fill every slot
 
 
 def run_researcher(state: ResearchState, search_fn, fetch_fn, max_pages: int) -> dict:
@@ -50,7 +51,8 @@ def run_researcher(state: ResearchState, search_fn, fetch_fn, max_pages: int) ->
                 if r["snippet"]
             ]
 
-        top = rank_passages(question, candidates, top_k=PASSAGES_PER_QUESTION)
+        ranked = rank_passages(question, candidates, top_k=len(candidates))
+        top = limit_per_source(ranked, PASSAGES_PER_QUESTION, MAX_PASSAGES_PER_SOURCE)
         if not top:  # nothing shared words with the question; keep the first few anyway
             top = candidates[:PASSAGES_PER_QUESTION]
 

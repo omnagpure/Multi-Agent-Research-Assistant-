@@ -5,6 +5,7 @@ so the Researcher never needs to know which search engine answered.
 """
 
 import logging
+import time
 
 import httpx
 from ddgs import DDGS
@@ -15,6 +16,8 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 TAVILY_URL = "https://api.tavily.com/search"
+DDG_PAUSE_SECONDS = 600         # after a DuckDuckGo failure, skip it for 10 minutes
+_ddg_paused_until = 0.0         # time.monotonic() value; 0 = not paused
 
 
 def _search_ddg(query: str, k: int) -> list[dict]:
@@ -47,13 +50,21 @@ def web_search(query: str, k: int = 3) -> list[dict]:
     DuckDuckGo can rate-limit or block cloud servers, which is why the Tavily
     fallback exists for production.
     """
-    try:
-        results = _search_ddg(query, k)
-        if results:
-            return _clean(results, k)
-        logger.warning("DuckDuckGo returned no results for %r", query)
-    except Exception as exc:  # ddgs raises several error types; any of them means "try the fallback"
-        logger.warning("DuckDuckGo search failed for %r: %s", query, exc)
+    global _ddg_paused_until
+    # Circuit breaker: once DuckDuckGo has failed, go straight to Tavily for a while
+    # instead of wasting seconds on a search that will probably fail again.
+    # Only when Tavily is configured, otherwise DuckDuckGo is our only option.
+    ddg_paused = settings.tavily_api_key and time.monotonic() < _ddg_paused_until
+    if not ddg_paused:
+        try:
+            results = _search_ddg(query, k)
+            if results:
+                return _clean(results, k)
+            logger.warning("DuckDuckGo returned no results for %r", query)
+        except Exception as exc:  # ddgs raises several error types; any of them means "try the fallback"
+            logger.warning("DuckDuckGo search failed for %r: %s; pausing it for %ds",
+                           query, exc, DDG_PAUSE_SECONDS)
+            _ddg_paused_until = time.monotonic() + DDG_PAUSE_SECONDS
 
     if settings.tavily_api_key:
         try:

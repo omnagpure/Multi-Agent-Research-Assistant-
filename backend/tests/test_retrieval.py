@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.tools.retrieval import chunk_text, rank_passages
+from app.tools.retrieval import chunk_text, limit_per_source, rank_passages
 
 
 def words(n: int, prefix: str = "w") -> str:
@@ -55,6 +55,19 @@ def test_top_k_limits_results_and_keeps_order():
     ranked = rank_passages("solar power", passages, top_k=2)
     assert len(ranked) == 2
     assert ranked[0]["score"] >= ranked[1]["score"]
+
+
+def test_limit_per_source_spreads_slots():
+    ranked = [{"url": "a", "text": "a1"}, {"url": "a", "text": "a2"}, {"url": "a", "text": "a3"},
+              {"url": "b", "text": "b1"}]
+    picked = limit_per_source(ranked, top_k=3, max_per_source=2)
+    assert [p["text"] for p in picked] == ["a1", "a2", "b1"]  # a3 gave way to source b
+
+
+def test_limit_per_source_fills_up_when_only_one_source():
+    ranked = [{"url": "a", "text": f"a{i}"} for i in range(5)]
+    picked = limit_per_source(ranked, top_k=3, max_per_source=2)
+    assert [p["text"] for p in picked] == ["a0", "a1", "a2"]
 
 
 def test_rank_handles_empty_input():

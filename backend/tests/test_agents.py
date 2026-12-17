@@ -71,6 +71,18 @@ def test_researcher_respects_page_budget():
     assert len(fetched) == 1
 
 
+def test_researcher_keeps_a_second_source_when_one_page_dominates():
+    long_page = " ".join(["Solar power growth in India is fast."] * 120)  # many strongly matching chunks
+    short_page = "Solar power growth also depends on grid upgrades and storage."
+
+    def fetch(url):
+        return long_page if "solar" in url else short_page
+
+    update = run_researcher(researcher_state(["solar power growth"]), fake_search, fetch, max_pages=10)
+    used = {p["source_id"] for p in update["notes"][0]["passages"]}
+    assert used == {1, 2}
+
+
 def test_researcher_falls_back_to_snippets():
     update = run_researcher(researcher_state(["solar power"]), fake_search, failing_fetch, max_pages=10)
     texts = [p["text"] for p in update["notes"][0]["passages"]]
