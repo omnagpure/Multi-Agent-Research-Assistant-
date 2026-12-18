@@ -22,6 +22,11 @@ services:
       # (comma-separate several; add http://localhost:3000 to test locally against Render)
       - key: ALLOWED_ORIGINS
         sync: false
+      - key: LLM_PROVIDER
+        value: groq
+      # DuckDuckGo often blocks cloud servers; go straight to Tavily
+      - key: SEARCH_PROVIDER
+        value: tavily
       - key: GROQ_MODEL
         value: openai/gpt-oss-120b
       - key: GROQ_REASONING_EFFORT
