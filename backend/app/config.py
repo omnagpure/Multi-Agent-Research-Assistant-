@@ -35,8 +35,34 @@ class Settings:
     # Empty = don't send it (needed for models that aren't reasoning models).
     groq_reasoning_effort: str = os.getenv("GROQ_REASONING_EFFORT", "low").strip()
 
+    # Which LLM to use: "groq" or "gemini". Both speak the OpenAI API.
+    llm_provider: str = os.getenv("LLM_PROVIDER", "groq").strip().lower()
+    gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    gemini_reasoning_effort: str = os.getenv("GEMINI_REASONING_EFFORT", "low").strip()
+
+    @property
+    def llm_api_key(self) -> str:
+        return self.gemini_api_key if self.llm_provider == "gemini" else self.groq_api_key
+
+    @property
+    def llm_model(self) -> str:
+        return self.gemini_model if self.llm_provider == "gemini" else self.groq_model
+
+    @property
+    def llm_base_url(self) -> str:
+        return self.gemini_base_url if self.llm_provider == "gemini" else self.groq_base_url
+
+    @property
+    def llm_reasoning_effort(self) -> str:
+        return self.gemini_reasoning_effort if self.llm_provider == "gemini" else self.groq_reasoning_effort
+
     # Search fallback (optional)
     tavily_api_key: str = os.getenv("TAVILY_API_KEY", "")
+    # "auto" = DuckDuckGo first, Tavily fallback; "tavily" = skip DuckDuckGo.
+    # Ignored (DuckDuckGo only) when there is no Tavily key.
+    search_provider: str = os.getenv("SEARCH_PROVIDER", "auto").strip().lower()
 
     # Network: see app/http.py for why
     force_ipv4: bool = os.getenv("FORCE_IPV4", "true").strip().lower() != "false"

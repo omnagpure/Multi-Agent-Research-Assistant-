@@ -1,5 +1,7 @@
 """Writer agent: writes the markdown report from the Researcher's passages, with [n] citations."""
 
+import re
+
 from app.prompts import WRITER_SYSTEM, format_passages, writer_revision_user, writer_user
 from app.state import ResearchState, make_event
 
@@ -11,6 +13,15 @@ def _strip_fences(text: str) -> str:
         cleaned = cleaned.split("\n", 1)[1] if "\n" in cleaned else ""
         cleaned = cleaned.removesuffix("```").strip()
     return cleaned
+
+
+# gpt-oss models sometimes cite as 【3】 or 【3†L1-L4】 instead of [3]
+_FANCY_CITATION = re.compile(r"\u3010\s*(\d+(?:\s*,\s*\d+)*)[^\u3011]*\u3011")
+
+
+def _normalize_citations(text: str) -> str:
+    """Turn 【3】-style citations into plain [3] so the Critic and the UI can read them."""
+    return _FANCY_CITATION.sub(r"[\1]", text)
 
 
 def run_writer(state: ResearchState, llm) -> dict:
@@ -30,7 +41,7 @@ def run_writer(state: ResearchState, llm) -> dict:
         revision_count = state["revision_count"]
         message = "Wrote the first draft"
 
-    draft = _strip_fences(llm.chat(WRITER_SYSTEM, user))
+    draft = _normalize_citations(_strip_fences(llm.chat(WRITER_SYSTEM, user)))
     return {
         "draft": draft,
         "revision_count": revision_count,

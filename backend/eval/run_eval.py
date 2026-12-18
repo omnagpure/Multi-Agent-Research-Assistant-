@@ -180,6 +180,8 @@ def remaining_requests() -> int | None:
     """Groq requests left today (read from the rate-limit headers; costs one tiny request)."""
     from app.llm import get_llm
 
+    if settings.llm_provider != "groq":
+        return None  # only Groq reports the daily quota in response headers
     llm = get_llm()
     raw = llm.client.chat.completions.with_raw_response.create(
         model=llm.model, messages=[{"role": "user", "content": "hi"}], max_tokens=1
@@ -197,40 +199,55 @@ def main() -> None:
     topics = load_topics(EVAL_DIR / "topics.txt")[: args.limit]
     needed = len(topics) * REQUESTS_PER_RUN
     left = remaining_requests()
-    print(f"{len(topics)} topics, up to {needed} Groq requests needed; {left} left today.")
+    print(f"{len(topics)} topics, up to {needed} {settings.llm_provider} requests needed"
+          + (f"; {left} left today." if left is not None else "."))
     if left is not None and left < needed and not args.force:
         sys.exit("Not enough quota for a complete run. Use --limit N, wait for the reset, or pass --force.")
 
     graph = build_graph()
     reports_dir = EVAL_DIR / "reports"
     reports_dir.mkdir(exist_ok=True)
-    rows = []
-    for i, topic in enumerate(topics, start=1):
-        print(f"[{i}/{len(topics)}] {topic} ...", flush=True)
-        try:
-            state, seconds = run_topic(graph, topic)
-        except Exception as exc:  # record the failure honestly and keep going
-            rows.append({"topic": topic, "ok": False, "error": type(exc).__name__})
-            print(f"    failed: {type(exc).__name__}: {exc}")
-            continue
-        row = evaluate_run(topic, state, seconds)
-        rows.append(row)
-        sources = cited_sources(state["draft"], state["sources"])
-        (reports_dir / f"{slug(topic)}.md").write_text(build_markdown(topic, state["draft"], sources), encoding="utf-8")
-        print(f"    coverage {pct(row['coverage'])}, validity {pct(row['validity'])}, "
-              f"revisions {row['revisions']}, approved {row['final_approved']}, {row['seconds']} s")
-
     meta = {
         "date": date.today().isoformat(),
-        "model": settings.groq_model,
-        "reasoning": settings.groq_reasoning_effort or "default",
+        "model": settings.llm_model,
+        "reasoning": settings.llm_reasoning_effort or "default",
         "max_revisions": settings.max_revisions,
         "max_pages": settings.max_pages,
     }
+    rows = []
+    try:
+        for i, topic in enumerate(topics, start=1):
+            print(f"[{i}/{len(topics)}] {topic} ...", flush=True)
+            try:
+                state, seconds = run_topic(graph, topic)
+            except Exception as exc:  # record the failure honestly and keep going
+                rows.append({"topic": topic, "ok": False, "error": type(exc).__name__, "detail": str(exc)[:300]})
+                print(f"    failed: {type(exc).__name__}: {exc}")
+                save_results(rows, meta)
+                continue
+            row = evaluate_run(topic, state, seconds)
+            rows.append(row)
+            sources = cited_sources(state["draft"], state["sources"])
+            (reports_dir / f"{slug(topic)}.md").write_text(build_markdown(topic, state["draft"], sources), encoding="utf-8")
+            print(f"    coverage {pct(row['coverage'])}, validity {pct(row['validity'])}, "
+                  f"revisions {row['revisions']}, approved {row['final_approved']}, {row['seconds']} s")
+            save_results(rows, meta)  # save after every topic, so stopping early loses nothing
+    except KeyboardInterrupt:
+        print("\nStopped early; keeping the topics that finished.")
+
+    if not rows:
+        print("No topics finished; nothing saved.")
+        return
+    summary = save_results(rows, meta)
+    print(f"\nSaved eval/results.md: {summary['finished']} of {summary['runs']} runs finished.")
+
+
+def save_results(rows: list[dict], meta: dict) -> dict:
+    """Write results.md and results.json for the runs so far; return the summary."""
     summary = summarize(rows)
     (EVAL_DIR / "results.md").write_text(to_markdown(rows, summary, meta), encoding="utf-8")
     (EVAL_DIR / "results.json").write_text(json.dumps({"meta": meta, "summary": summary, "runs": rows}, indent=2), encoding="utf-8")
-    print(f"\nSaved eval/results.md: {summary['finished']} of {summary['runs']} runs finished.")
+    return summary
 
 
 if __name__ == "__main__":

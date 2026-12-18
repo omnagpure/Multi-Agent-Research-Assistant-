@@ -185,3 +185,9 @@ def test_critic_survives_broken_llm_json():
     update = run_critic(critic_state(GOOD_DRAFT), FakeLLM(verdicts=[ValueError("bad")]), 2)
     assert update["critique"]["approved"] is True  # rules passed, LLM layer skipped
     assert update["events"][0]["data"]["llm_checked"] is False
+
+
+def test_writer_normalizes_fullwidth_citations():
+    from app.agents.writer import _normalize_citations
+    text = "Demand grows\u30101\u3011. Grid is weak\u30103\u2020L1-L4\u3011\u30105\u3011. Both\u30101, 2\u3011."
+    assert _normalize_citations(text) == "Demand grows[1]. Grid is weak[3][5]. Both[1, 2]."

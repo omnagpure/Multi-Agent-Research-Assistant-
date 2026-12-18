@@ -1,6 +1,6 @@
-"""A small wrapper around the Groq LLM API.
+"""A small wrapper around the LLM API (Groq by default, or Gemini).
 
-Groq speaks the same API as OpenAI, so we use the official `openai` SDK and only
+Groq and Gemini both speak the same API as OpenAI, so we use the official `openai` SDK and only
 change the base_url. Every agent talks to the LLM through this one class, which
 means tests can swap in a FakeLLM with the same two methods: chat() and chat_json().
 """
@@ -10,7 +10,8 @@ import logging
 import time
 
 import httpx2  # the HTTP library the openai SDK uses internally
-from openai import APIConnectionError, APITimeoutError, DefaultHttpxClient, OpenAI, RateLimitError
+from openai import (APIConnectionError, APITimeoutError, DefaultHttpxClient, InternalServerError, OpenAI,
+                    RateLimitError)
 
 from app import http
 from app.config import settings
@@ -48,11 +49,11 @@ class LLM:
     def __init__(self, api_key: str, model: str, base_url: str):
         if not api_key:
             raise RuntimeError(
-                "GROQ_API_KEY is not set. Copy backend/.env.example to backend/.env and add your key."
+                f"{settings.llm_provider.upper()} API key is not set (GROQ_API_KEY or GEMINI_API_KEY). Copy backend/.env.example to backend/.env and add your key."
             )
         # max_retries=0: we do our own retries below so the behaviour is easy to see and explain.
         self.client = OpenAI(
-            api_key=api_key, base_url=base_url, max_retries=0, timeout=60,
+            api_key=api_key, base_url=base_url, max_retries=0, timeout=180,  # long reports can take a while to write
             http_client=DefaultHttpxClient(transport=http.transport(httpx2)),
         )
         self.model = model
@@ -62,7 +63,7 @@ class LLM:
         extra = {"response_format": {"type": "json_object"}} if json_mode else {}
         # Hidden reasoning tokens count toward Groq's tokens-per-minute limit, so we
         # keep reasoning low by default and let the Critic ask for more.
-        effort = settings.groq_reasoning_effort if reasoning_effort is None else reasoning_effort
+        effort = settings.llm_reasoning_effort if reasoning_effort is None else reasoning_effort
         if effort:
             extra["reasoning_effort"] = effort
         for attempt in range(MAX_RETRIES + 1):
@@ -77,7 +78,7 @@ class LLM:
                     **extra,
                 )
                 return response.choices[0].message.content or ""
-            except (RateLimitError, APIConnectionError, APITimeoutError) as exc:
+            except (RateLimitError, APIConnectionError, APITimeoutError, InternalServerError) as exc:  # 5xx = overloaded
                 if attempt == MAX_RETRIES:
                     raise
                 wait = _retry_delay(exc, attempt)
@@ -125,20 +126,20 @@ def get_llm() -> LLM:
     """Return the shared LLM client, created on first use (so tests never need a key)."""
     global _llm
     if _llm is None:
-        _llm = LLM(settings.groq_api_key, settings.groq_model, settings.groq_base_url)
+        _llm = LLM(settings.llm_api_key, settings.llm_model, settings.llm_base_url)
     return _llm
 
 
 if __name__ == "__main__":
     # Smoke test: `python -m app.llm` from the backend folder.
     llm = get_llm()
-    models = sorted(m.id for m in llm.client.models.list().data)
-    print("Groq models available to your key:")
+    models = sorted(m.id.removeprefix("models/") for m in llm.client.models.list().data)
+    print(f"{settings.llm_provider} models available to your key:")
     for model_id in models:
         marker = "  <- in use" if model_id == llm.model else ""
         print(f"  {model_id}{marker}")
     if llm.model not in models:
-        print(f"\nWARNING: GROQ_MODEL={llm.model} is not in the list. Pick a 70B-class model above.")
+        print(f"\nWARNING: model {llm.model} is not in the list. Pick one from above.")
 
     print("\nText test:", llm.chat("You are concise.", "Say hello in five words."))
     print("JSON test:", llm.chat_json(

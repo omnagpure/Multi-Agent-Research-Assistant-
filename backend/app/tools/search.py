@@ -6,6 +6,7 @@ so the Researcher never needs to know which search engine answered.
 
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 from ddgs import DDGS
@@ -16,13 +17,16 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 TAVILY_URL = "https://api.tavily.com/search"
-DDG_PAUSE_SECONDS = 600         # after a DuckDuckGo failure, skip it for 10 minutes
+DDG_TIMEOUT_SECONDS = 8         # hard cap on one DuckDuckGo search
+DDG_PAUSE_SECONDS = 120         # after a DuckDuckGo failure, skip it for 2 minutes
 _ddg_paused_until = 0.0         # time.monotonic() value; 0 = not paused
+_ddg_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="ddg")
 
 
 def _search_ddg(query: str, k: int) -> list[dict]:
-    """Search DuckDuckGo through the `ddgs` package."""
-    raw = DDGS().text(query, max_results=k) or []
+    """Search DuckDuckGo through the `ddgs` package, giving up after DDG_TIMEOUT_SECONDS."""
+    future = _ddg_pool.submit(lambda: DDGS(timeout=5).text(query, max_results=k) or [])
+    raw = future.result(timeout=DDG_TIMEOUT_SECONDS)  # raises TimeoutError if DDG hangs
     return [
         {"title": r.get("title", ""), "url": r.get("href", ""), "snippet": r.get("body", "")}
         for r in raw
@@ -51,20 +55,22 @@ def web_search(query: str, k: int = 3) -> list[dict]:
     fallback exists for production.
     """
     global _ddg_paused_until
-    # Circuit breaker: once DuckDuckGo has failed, go straight to Tavily for a while
-    # instead of wasting seconds on a search that will probably fail again.
+    provider = settings.search_provider if settings.tavily_api_key else "duckduckgo"
+    # Circuit breaker: once DuckDuckGo has failed (error, timeout or no results),
+    # go straight to Tavily for a while instead of waiting on it again.
     # Only when Tavily is configured, otherwise DuckDuckGo is our only option.
     ddg_paused = settings.tavily_api_key and time.monotonic() < _ddg_paused_until
-    if not ddg_paused:
+    if provider != "tavily" and not ddg_paused:
         try:
             results = _search_ddg(query, k)
             if results:
                 return _clean(results, k)
-            logger.warning("DuckDuckGo returned no results for %r", query)
+            problem = "no results"
         except Exception as exc:  # ddgs raises several error types; any of them means "try the fallback"
-            logger.warning("DuckDuckGo search failed for %r: %s; pausing it for %ds",
-                           query, exc, DDG_PAUSE_SECONDS)
-            _ddg_paused_until = time.monotonic() + DDG_PAUSE_SECONDS
+            problem = f"{type(exc).__name__}: {exc}"
+        logger.warning("DuckDuckGo failed for %r (%s); pausing it for %ds",
+                       query, problem, DDG_PAUSE_SECONDS)
+        _ddg_paused_until = time.monotonic() + DDG_PAUSE_SECONDS
 
     if settings.tavily_api_key:
         try:

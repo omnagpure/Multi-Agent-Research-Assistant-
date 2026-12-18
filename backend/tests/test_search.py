@@ -1,4 +1,4 @@
-"""Tests for web_search with fake search backends (no network)."""
+﻿"""Tests for web_search with fake search backends (no network)."""
 
 import pytest
 
@@ -22,7 +22,7 @@ def isolated(monkeypatch):
     monkeypatch.setattr(search, "settings", Settings(tavily_api_key=""))
 
 
-def with_tavily(monkeypatch, results):
+def with_tavily(monkeypatch, results, provider="auto"):
     calls = []
 
     def fake_tavily(q, k):
@@ -30,7 +30,7 @@ def with_tavily(monkeypatch, results):
         return results
 
     monkeypatch.setattr(search, "_search_tavily", fake_tavily)
-    monkeypatch.setattr(search, "settings", Settings(tavily_api_key="fake-key"))
+    monkeypatch.setattr(search, "settings", Settings(tavily_api_key="fake-key", search_provider=provider))
     return calls
 
 
@@ -96,3 +96,38 @@ def test_drops_results_without_url(monkeypatch):
     results = fake_results(2) + [{"title": "bad", "url": "", "snippet": ""}]
     monkeypatch.setattr(search, "_search_ddg", lambda q, k: results)
     assert [r["title"] for r in search.web_search("query", k=5)] == ["T0", "T1"]
+
+
+def test_empty_ddg_result_also_pauses_it(monkeypatch):
+    ddg_calls = []
+    monkeypatch.setattr(search, "_search_ddg", lambda q, k: ddg_calls.append(q) or [])
+    with_tavily(monkeypatch, fake_results(2))
+    search.web_search("first")
+    search.web_search("second")
+    assert ddg_calls == ["first"]
+
+
+def test_tavily_provider_skips_duckduckgo(monkeypatch):
+    monkeypatch.setattr(search, "_search_ddg", lambda q, k: pytest.fail("DuckDuckGo called"))
+    calls = with_tavily(monkeypatch, fake_results(2), provider="tavily")
+    assert len(search.web_search("query")) == 2
+    assert calls == ["query"]
+
+
+def test_hanging_ddg_times_out(monkeypatch):
+    import time as _time
+
+    class SlowDDGS:
+        def __init__(self, **kw):
+            pass
+
+        def text(self, q, max_results):
+            _time.sleep(2)
+            return fake_results(1)
+
+    monkeypatch.setattr(search, "DDGS", SlowDDGS)
+    monkeypatch.setattr(search, "DDG_TIMEOUT_SECONDS", 0.2)
+    start = _time.monotonic()
+    with pytest.raises(TimeoutError):
+        search._search_ddg("query", 3)
+    assert _time.monotonic() - start < 1
