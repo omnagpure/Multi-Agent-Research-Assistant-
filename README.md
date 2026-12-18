@@ -3,7 +3,10 @@
 Type a research topic and get a short report where every claim links to the web page it came from.
 Four AI agents do the work: one plans, one researches, one writes and one fact-checks.
 
-**Live demo:** _coming soon_ · **Backend:** _coming soon_
+**Live demo:** [multi-agent-research-assistant.omnagpure111.workers.dev](https://multi-agent-research-assistant.omnagpure111.workers.dev/) · **Backend health:** [research-assistant-api-bnbd.onrender.com/health](https://research-assistant-api-bnbd.onrender.com/health)
+
+The backend runs on Render's free plan and sleeps when idle, so the first visit can take about
+a minute to wake it. Runs also share Groq's free-tier quota, so a run may fail if it is used up.
 
 <!-- Screenshot: add docs/screenshot.png after deployment -->
 

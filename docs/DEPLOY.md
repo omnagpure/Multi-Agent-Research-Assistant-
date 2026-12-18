@@ -84,8 +84,8 @@ Hugging Face builds it on their servers.
 
 ## Checklist
 
-- [ ] `/health` on the backend URL returns `{"status":"ok"}`
-- [ ] Frontend loads and shows "backend online"
+- [x] `/health` on the backend URL returns `{"status":"ok"}`
+- [x] Frontend loads and shows "backend online"
 - [ ] One full run finishes, citations link to the sources, Download .md works
-- [ ] `ALLOWED_ORIGINS` contains only your own frontend URL(s)
-- [ ] Live links added to the README
+- [x] `ALLOWED_ORIGINS` contains only your own frontend URL(s)
+- [x] Live links added to the README
