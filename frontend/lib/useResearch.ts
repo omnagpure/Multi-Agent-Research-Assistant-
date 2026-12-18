@@ -45,7 +45,9 @@ export function useResearch() {
     let cancelled = false;
     const slow = setTimeout(() => !cancelled && setServer((s) => (s === "checking" ? "waking" : s)), 3000);
     (async () => {
-      for (let attempt = 0; attempt < 4 && !cancelled; attempt++) {
+      // Keep trying for up to 2 minutes: a cold start or a redeploy can take that long.
+      const deadline = Date.now() + 120_000;
+      while (!cancelled && Date.now() < deadline) {
         if (await checkHealth()) {
           if (!cancelled) setServer("ready");
           clearTimeout(slow);
