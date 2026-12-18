@@ -47,7 +47,7 @@ export default function Home() {
             What do you want to research?
           </label>
 
-          <form onSubmit={submit} className="mt-3 flex flex-col gap-3 border-b-2 border-ink pb-3 sm:flex-row sm:items-end">
+          <form onSubmit={submit} className="mt-3 flex flex-col gap-3 border-b-2 border-ink pb-3 transition-colors focus-within:border-accent sm:flex-row sm:items-end">
             <input
               id="topic"
               value={topic}
@@ -68,20 +68,18 @@ export default function Home() {
             )}
           </form>
 
-          <div className="mt-3 flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-[14px] text-muted">
-            <span className="mr-1">Or try:</span>
-            {EXAMPLES.map((example, i) => (
-              <span key={example}>
-                <button
-                  type="button"
-                  disabled={research.running}
-                  onClick={() => start(example)}
-                  className="underline decoration-rule underline-offset-[3px] hover:text-ink hover:decoration-ink disabled:no-underline disabled:opacity-50"
-                >
-                  {example}
-                </button>
-                {i < EXAMPLES.length - 1 && <span className="ml-1.5 text-faint">·</span>}
-              </span>
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-[13.5px] text-muted">
+            <span className="mr-1">Or try</span>
+            {EXAMPLES.map((example) => (
+              <button
+                key={example}
+                type="button"
+                disabled={research.running}
+                onClick={() => start(example)}
+                className="border border-rule bg-sheet px-3 py-1.5 text-ink/80 transition-colors hover:border-ink hover:text-ink disabled:opacity-50 disabled:hover:border-rule"
+              >
+                {example}
+              </button>
             ))}
           </div>
 

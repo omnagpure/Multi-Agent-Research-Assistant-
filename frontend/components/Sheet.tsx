@@ -28,12 +28,44 @@ export function Intro() {
           links to the page it came from, so you can check it yourself.
         </p>
       </div>
+      <figure className="mt-9 border-t border-rule pt-6">
+        <figcaption className="mb-3 font-mono text-[11px] tracking-[0.12em] text-muted uppercase">
+          From a real report
+        </figcaption>
+        <blockquote className="border-l-2 border-accent pl-5 font-serif text-[17px] leading-[1.65] text-ink/90 italic">
+          Inc42&apos;s DataLabs estimate that EVs could require about 100 TWh of electricity by 2030, representing
+          roughly 5% of India&apos;s total electricity demand, assuming 80% EV penetration
+          <a
+            href={EXAMPLE_SOURCE.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mx-[1px] align-super font-mono text-[0.6em] font-medium text-accent not-italic no-underline hover:underline"
+          >
+            [1]
+          </a>
+          .
+        </blockquote>
+        <p className="mt-3 pl-5 text-[13px] leading-snug text-muted">
+          <span className="font-mono text-accent">[1]</span>{" "}
+          <a href={EXAMPLE_SOURCE.url} target="_blank" rel="noopener noreferrer" className="underline decoration-rule underline-offset-2 hover:text-ink hover:decoration-ink">
+            {EXAMPLE_SOURCE.title}
+          </a>{" "}
+          <span className="font-mono text-[11.5px] text-faint">{domain(EXAMPLE_SOURCE.url)}</span>
+        </p>
+      </figure>
+
       <p className="mt-8 text-[14px] text-muted">
         Pick one of the examples above to see it in action. A run usually takes 1 to 3 minutes.
       </p>
     </div>
   );
 }
+
+// A sentence from a real run ("Impact of electric vehicles on India's power grid"), quoted word for word.
+const EXAMPLE_SOURCE = {
+  title: "How Electric Vehicles Will Impact Electricity Demand, India's Grid Capacity",
+  url: "https://inc42.com/features/how-electric-vehicles-will-impact-electricity-demand-indias-grid-capacity",
+};
 
 /** During a run: the report takes shape as each agent finishes. */
 export function WorkingDraft(props: {
