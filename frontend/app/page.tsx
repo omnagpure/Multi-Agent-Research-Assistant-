@@ -47,7 +47,7 @@ export default function Home() {
             What do you want to research?
           </label>
 
-          <form onSubmit={submit} className="mt-3 flex flex-col gap-3 border-b-2 border-ink pb-3 transition-colors focus-within:border-accent sm:flex-row sm:items-end">
+          <form onSubmit={submit} className="mt-3 flex flex-col gap-2 rounded-xl border border-rule bg-sheet p-2 shadow-[0_20px_50px_-30px_rgba(0,0,0,0.9)] transition-colors focus-within:border-accent/70 sm:flex-row sm:items-center sm:pl-4">
             <input
               id="topic"
               value={topic}
@@ -55,14 +55,14 @@ export default function Home() {
               maxLength={200}
               disabled={research.running}
               placeholder="e.g. Is nuclear power safe?"
-              className="min-w-0 flex-1 bg-transparent font-serif text-[23px] leading-tight outline-none placeholder:text-faint placeholder:italic disabled:text-muted sm:text-[34px]"
+              className="min-w-0 flex-1 bg-transparent px-2 py-2 text-[19px] leading-tight tracking-tight outline-none placeholder:text-faint disabled:text-muted sm:px-0 sm:text-[22px]"
             />
             {research.running ? (
-              <button type="button" onClick={research.cancel} className="shrink-0 border border-ink px-5 py-2.5 text-[14px] font-medium hover:bg-ink hover:text-paper">
+              <button type="button" onClick={research.cancel} className="shrink-0 rounded-lg border border-rule px-5 py-2.5 text-[14px] font-medium transition-colors hover:border-ink">
                 Stop
               </button>
             ) : (
-              <button type="submit" className="shrink-0 bg-ink px-5 py-2.5 text-[14px] font-medium text-paper transition-colors hover:bg-accent">
+              <button type="submit" className="shrink-0 rounded-lg bg-accent px-5 py-2.5 text-[14px] font-semibold text-paper transition-colors hover:bg-ink">
                 Research
               </button>
             )}
@@ -76,7 +76,7 @@ export default function Home() {
                 type="button"
                 disabled={research.running}
                 onClick={() => start(example)}
-                className="border border-rule bg-sheet px-3 py-1.5 text-ink/80 transition-colors hover:border-ink hover:text-ink disabled:opacity-50 disabled:hover:border-rule"
+                className="rounded-full border border-rule bg-sheet px-3.5 py-1.5 text-ink/80 transition-colors hover:border-accent/70 hover:text-ink disabled:opacity-50 disabled:hover:border-rule"
               >
                 {example}
               </button>
@@ -84,12 +84,12 @@ export default function Home() {
           </div>
 
           {research.server === "waking" && !IS_LOCAL && (
-            <p className="mt-5 font-serif text-[15px] text-warn italic">
+            <p className="mt-5 text-[14.5px] text-warn">
               The server is waking up. It&apos;s on a free plan, so the first visit takes about a minute.
             </p>
           )}
           {research.error && (
-            <p role="alert" className="mt-5 border-l-2 border-accent bg-sheet px-4 py-3 text-[14px]">
+            <p role="alert" className="mt-5 rounded-lg border border-accent/40 bg-sheet px-4 py-3 text-[14px]">
               {research.error}
             </p>
           )}
@@ -116,7 +116,7 @@ export default function Home() {
             </Panel>
           </div>
 
-          <article className="min-h-[560px] border border-rule bg-sheet px-6 py-9 shadow-[0_1px_0_rgba(29,28,25,0.04),0_24px_48px_-32px_rgba(29,28,25,0.3)] max-lg:row-start-2 sm:px-12 sm:py-12 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+          <article className="min-h-[560px] rounded-2xl border border-rule bg-sheet px-6 py-9 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.95)] max-lg:row-start-2 sm:px-12 sm:py-12 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
             {research.result ? (
               <FinalReport topic={activeTopic} result={research.result} elapsed={research.elapsed} criticNotes={research.criticNotes} />
             ) : started ? (
@@ -152,7 +152,7 @@ export default function Home() {
 
 function Masthead({ server, stations }: { server: ServerState; stations: Record<AgentName, StationState> }) {
   return (
-    <header className="border-b border-rule">
+    <header className="border-b border-rule bg-paper/60 backdrop-blur">
       <div className="mx-auto flex max-w-[1180px] items-center justify-between gap-4 px-5 py-3.5">
         <div className="flex min-w-0 items-center gap-3">
           <Mark stations={stations} />
@@ -178,7 +178,7 @@ function Mark({ stations }: { stations: Record<AgentName, StationState> }) {
   return (
     <span aria-hidden className="grid grid-cols-2 gap-[3px]">
       {order.map((agent) => (
-        <span key={agent} className={`h-[7px] w-[7px] transition-colors ${stations[agent] === "running" ? "bg-accent" : "bg-ink"}`} />
+        <span key={agent} className={`h-[7px] w-[7px] rounded-[2px] transition-colors ${stations[agent] === "running" ? "bg-accent" : "bg-ink"}`} />
       ))}
     </span>
   );
@@ -202,9 +202,9 @@ function ServerStatus({ state }: { state: ServerState }) {
 
 function Panel({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="border-t-2 border-ink pt-3">
+    <div className="border-t border-rule pt-4">
       <div className="mb-5 flex items-baseline justify-between">
-        <h2 className="text-[15px] font-semibold">{title}</h2>
+        <h2 className="font-mono text-[12px] tracking-[0.12em] text-muted uppercase">{title}</h2>
         <span className="font-mono text-[12px] text-muted">{aside}</span>
       </div>
       {children}

@@ -63,7 +63,7 @@ export default function ReportView({ report, sources }: { report: string; source
                 {/* Hover card: which page this claim came from, without leaving the text. */}
                 <span
                   role="tooltip"
-                  className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-72 -translate-x-1/2 border border-rule bg-sheet px-3 py-2.5 text-left align-baseline font-sans text-[13px] leading-snug font-normal text-ink shadow-[0_10px_30px_-12px_rgba(29,28,25,0.4)] group-hover:block group-focus-visible:block"
+                  className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-72 -translate-x-1/2 rounded-lg border border-rule bg-sheet px-3 py-2.5 text-left align-baseline font-sans text-[13px] leading-snug font-normal text-ink shadow-[0_16px_40px_-12px_rgba(0,0,0,0.9)] group-hover:block group-focus-visible:block"
                 >
                   <span className="block font-medium">{source.title}</span>
                   <span className="mt-1 block font-mono text-[11px] text-muted">{domain(source.url)}</span>

@@ -1,39 +1,48 @@
 @import "tailwindcss";
 
-/* "Paper and ink": a warm page, near-black ink and one accent colour,
-   used only for citations and for whatever is happening right now. */
+/* "Dark modern": a near-black canvas, soft white text and one indigo accent,
+   used for citations, focus and whatever is happening right now. */
 @theme {
-  --color-paper: #f4f1e8;
-  --color-sheet: #fffdf7;
-  --color-ink: #1d1c19;
-  --color-muted: #6c675c;
-  --color-faint: #a29c8e;
-  --color-rule: #ded7c6;
-  --color-accent: #b4381a;
-  --color-good: #2f6a3e;
-  --color-warn: #9a640f;
+  --color-paper: #09090b;
+  --color-sheet: #111114;
+  --color-ink: #ececf1;
+  --color-muted: #9b9ba8;
+  --color-faint: #5e5e6b;
+  --color-rule: #24242b;
+  --color-accent: #8187ff;
+  --color-good: #4ade80;
+  --color-warn: #f5b84a;
 }
 
 @theme inline {
-  --font-serif: var(--font-newsreader), Georgia, serif;
-  --font-sans: var(--font-plex-sans), system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --font-serif: var(--font-geist), system-ui, sans-serif;
+  --font-sans: var(--font-geist), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+html {
+  color-scheme: dark;
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--color-paper);
+  /* A faint indigo glow behind the top of the page. */
+  background:
+    radial-gradient(1100px 480px at 50% -160px, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 70%)
+      no-repeat,
+    var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
 
-/* Jumping to a reference (#source-3) briefly marks it, like a highlighter. */
+/* Jumping to a reference (#source-3) briefly highlights it. */
 @keyframes mark {
   from {
-    background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
   }
   to {
     background: transparent;
@@ -43,9 +52,6 @@ body {
   animation: mark 2.4s ease-out;
 }
 
-html {
-  scroll-behavior: smooth;
-}
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

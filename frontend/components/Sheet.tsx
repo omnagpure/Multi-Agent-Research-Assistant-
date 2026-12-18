@@ -11,14 +11,14 @@ import SourceList from "./SourceList";
 
 const meta = "text-[13.5px] text-muted";
 const plainHeading = "mt-9 mb-3 text-[15px] font-semibold";
-const title = "mt-2 font-serif text-[30px] leading-[1.15] font-medium tracking-[-0.01em] text-balance sm:text-[38px]";
+const title = "mt-2 text-[28px] leading-[1.15] font-semibold tracking-[-0.025em] text-balance sm:text-[36px]";
 
 /** Before any run: what the tool does, said plainly. */
 export function Intro() {
   return (
     <div className="max-w-[60ch]">
       <h2 className={title}>Type a topic and get a short report with sources.</h2>
-      <div className="mt-5 space-y-4 font-serif text-[18px] leading-[1.7] text-ink/85">
+      <div className="mt-5 space-y-4 text-[16.5px] leading-[1.75] text-ink/80">
         <p>
           Four AI agents split the work. One plans the questions, one searches the web and reads the pages, one writes
           the report, and one checks it.
@@ -32,14 +32,14 @@ export function Intro() {
         <figcaption className="mb-3 font-mono text-[11px] tracking-[0.12em] text-muted uppercase">
           From a real report
         </figcaption>
-        <blockquote className="border-l-2 border-accent pl-5 font-serif text-[17px] leading-[1.65] text-ink/90 italic">
+        <blockquote className="rounded-r-lg border-l-2 border-accent bg-paper/50 py-3 pr-4 pl-5 text-[15.5px] leading-[1.7] text-ink/90">
           Inc42&apos;s DataLabs estimate that EVs could require about 100 TWh of electricity by 2030, representing
           roughly 5% of India&apos;s total electricity demand, assuming 80% EV penetration
           <a
             href={EXAMPLE_SOURCE.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="mx-[1px] align-super font-mono text-[0.6em] font-medium text-accent not-italic no-underline hover:underline"
+            className="mx-[1px] align-super font-mono text-[0.6em] font-medium text-accent no-underline hover:underline"
           >
             [1]
           </a>
@@ -89,7 +89,7 @@ export function WorkingDraft(props: {
 
       <h3 className={`${plainHeading} mt-10`}>Questions to answer</h3>
       {outline.length > 0 ? (
-        <ol className="space-y-2 font-serif text-[17px] leading-snug">
+        <ol className="space-y-2 text-[15.5px] leading-snug">
           {outline.map((question, i) => (
             <li key={i} className="grid grid-cols-[2rem_1fr]">
               <span className="font-mono text-[12px] leading-[1.9] text-faint">{String(i + 1).padStart(2, "0")}</span>
@@ -107,7 +107,7 @@ export function WorkingDraft(props: {
           {gathered.length > 0 ? (
             <ul className="flex flex-wrap gap-2">
               {gathered.map((s) => (
-                <li key={s.id} className="border border-rule px-2 py-1 font-mono text-[11.5px] text-muted">
+                <li key={s.id} className="rounded-md border border-rule px-2 py-1 font-mono text-[11.5px] text-muted">
                   <span className="text-accent">[{s.id}]</span> {domain(s.url)}
                 </li>
               ))}
@@ -145,7 +145,7 @@ function Placeholder({ lines, caption }: { lines: number; caption: string }) {
           <div key={i} className="h-[11px] animate-pulse bg-rule/70 motion-reduce:animate-none" style={{ width: `${92 - ((i * 17) % 35)}%` }} />
         ))}
       </div>
-      <p className="mt-3 font-serif text-[15px] text-muted italic">{caption}</p>
+      <p className="mt-3 text-[14px] text-muted">{caption}</p>
     </div>
   );
 }
@@ -177,10 +177,10 @@ export function FinalReport({ topic, result, elapsed, criticNotes }: { topic: st
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className={meta}>{today}</p>
         <span className="flex gap-2">
-          <button onClick={copy} className="border border-ink px-3 py-1.5 text-[13px] font-medium hover:bg-ink hover:text-paper">
+          <button onClick={copy} className="rounded-lg border border-rule px-3 py-1.5 text-[13px] font-medium transition-colors hover:border-ink">
             {copied ? "Copied" : "Copy Markdown"}
           </button>
-          <button onClick={download} className="bg-ink px-3 py-1.5 text-[13px] font-medium text-paper hover:bg-accent">
+          <button onClick={download} className="rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-paper transition-colors hover:bg-ink">
             Download .md
           </button>
         </span>
@@ -198,7 +198,7 @@ export function FinalReport({ topic, result, elapsed, criticNotes }: { topic: st
         <ReportView report={result.report} sources={result.sources} />
 
         {!result.approved && criticNotes.length > 0 && (
-          <aside className="mt-10 border-l-2 border-warn bg-paper/60 px-5 py-4">
+          <aside className="mt-10 rounded-r-lg border-l-2 border-warn bg-paper/60 px-5 py-4">
             <p className="text-[15px] font-semibold text-warn">Still not fully checked</p>
             <p className="mt-1 text-[13.5px] text-muted">
               The checker still had these concerns after the last rewrite, so double-check these parts yourself.
@@ -220,7 +220,7 @@ export function FinalReport({ topic, result, elapsed, criticNotes }: { topic: st
 function Verdict({ approved, open }: { approved: boolean; open: number }) {
   const look = approved ? "border-good text-good" : "border-warn text-warn";
   return (
-    <span className={`border-[1.5px] px-2 py-1 font-mono text-[11px] font-medium tracking-[0.12em] uppercase ${look}`}>
+    <span className={`rounded-md border px-2 py-1 font-mono text-[11px] font-medium tracking-[0.12em] uppercase ${look}`}>
       {approved ? "✓ Passed fact-check" : `${plural(open, "open issue")}`}
     </span>
   );
