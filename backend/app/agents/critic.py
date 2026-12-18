@@ -74,8 +74,14 @@ def rule_check(draft: str, source_ids: list[int]) -> list[str]:
     return issues
 
 
-def llm_check(llm, passages_text: str, draft: str) -> list[str] | None:
-    """Layer 2: the LLM compares claims with their cited passages. None if it gave a bad reply."""
+def llm_check(llm, passages_text: str, draft: str) -> tuple[list[str], list[str]] | None:
+    """Layer 2: the LLM compares claims with their cited passages.
+
+    Returns (major, minor) issues, or None if the LLM gave a bad reply.
+    Only major issues (wrong, unsupported or invented claims) block approval:
+    a strict model always finds some small quibble, and sending the draft back
+    for those just burns tokens without making it more accurate.
+    """
     try:
         # Fact-checking is the hardest job in the pipeline, so the Critic gets more
         # thinking time than the other agents ("medium" instead of the default "low").
@@ -84,23 +90,30 @@ def llm_check(llm, passages_text: str, draft: str) -> list[str] | None:
         logger.warning("Critic LLM returned bad JSON: %s", exc)
         return None
     raw = data.get("issues")
-    issues = [str(i).strip() for i in raw if str(i).strip()] if isinstance(raw, list) else []
-    if data.get("approved") is not True and not issues:
-        issues = ["The fact-checker could not confirm every claim; re-check each claim against its cited passage."]
-    return issues
+    major, minor = [], []
+    for item in raw if isinstance(raw, list) else []:
+        if isinstance(item, dict):
+            text = str(item.get("problem", "")).strip()
+            is_minor = str(item.get("severity", "major")).strip().lower() == "minor"
+        else:  # a plain string: we can't tell how serious it is, so treat it as major
+            text, is_minor = str(item).strip(), False
+        if text:
+            (minor if is_minor else major).append(text)
+    return major, minor
 
 
 def run_critic(state: ResearchState, llm, max_revisions: int) -> dict:
     draft = state["draft"]
     rule_issues = rule_check(draft, [s["id"] for s in state["sources"]])
-    llm_issues = llm_check(llm, format_passages(state["notes"]), draft)
+    checked = llm_check(llm, format_passages(state["notes"]), draft)
+    llm_issues, minor_issues = checked if checked is not None else ([], [])
 
-    issues = (rule_issues + (llm_issues or []))[:MAX_ISSUES]
+    issues = (rule_issues + llm_issues)[:MAX_ISSUES]
     approved = not issues
 
     found = f"Found {len(issues)} issue{'s' if len(issues) != 1 else ''}"
     if approved:
-        message = "Approved the draft"
+        message = "Approved the draft" + (f" ({len(minor_issues)} minor notes)" if minor_issues else "")
     elif state["revision_count"] >= max_revisions:
         message = f"{found}; revision limit ({max_revisions}) reached, finishing with this draft"
     else:
@@ -110,7 +123,8 @@ def run_critic(state: ResearchState, llm, max_revisions: int) -> dict:
         "approved": approved,
         "issues": issues,
         "rule_issues": len(rule_issues),
-        "llm_issues": len(llm_issues or []),
-        "llm_checked": llm_issues is not None,  # False = LLM reply unusable, only rules applied
+        "llm_issues": len(llm_issues),
+        "minor_issues": minor_issues,  # shown, but don't block approval
+        "llm_checked": checked is not None,  # False = LLM reply unusable, only rules applied
     }
     return {"critique": {"approved": approved, "issues": issues}, "events": [make_event("critic", message, data)]}

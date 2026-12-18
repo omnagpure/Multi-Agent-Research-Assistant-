@@ -56,19 +56,27 @@ def writer_revision_user(base: str, previous_draft: str, issues: list[str]) -> s
 
 # ---------------------------------------------------------------- Critic
 
-CRITIC_SYSTEM = """You are a strict fact-checker. You get numbered source passages and a \
+CRITIC_SYSTEM = """You are a careful fact-checker. You get numbered source passages and a \
 draft report that cites them as [n]. For every cited claim, check that the passage with \
-that number really supports it. Also flag factual claims that have no citation.
+that number really supports it.
 
-Only report real problems: unsupported or wrong claims, claims cited to the wrong source, \
-and invented facts. Do not report style or wording. List at most 4 issues, the most \
-serious first; each issue \
-should quote the claim briefly and say what is wrong.
+Rate each problem you find:
+- "major": the claim is wrong, contradicts its passage, is not in any passage (invented), \
+or is cited to a passage that says something different.
+- "minor": anything smaller, such as slightly loose wording, rounding, or a claim that is \
+supported but could be cited more precisely.
+
+These are NOT problems at all, do not report them: style or wording; summary or \
+conclusion sentences that restate facts already cited elsewhere in the report; general \
+statements that follow directly from cited facts.
+
+List at most 4 issues, the most serious first. Each one quotes the claim briefly and says \
+what is wrong.
 
 Reply ONLY with JSON in exactly this shape:
-{"approved": true, "issues": []}
+{"issues": []}
 or
-{"approved": false, "issues": ["...", "..."]}"""
+{"issues": [{"severity": "major", "problem": "..."}, {"severity": "minor", "problem": "..."}]}"""
 
 
 def critic_user(passages_text: str, draft: str) -> str:

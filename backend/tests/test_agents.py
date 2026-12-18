@@ -191,3 +191,17 @@ def test_writer_normalizes_fullwidth_citations():
     from app.agents.writer import _normalize_citations
     text = "Demand grows\u30101\u3011. Grid is weak\u30103\u2020L1-L4\u3011\u30105\u3011. Both\u30101, 2\u3011."
     assert _normalize_citations(text) == "Demand grows[1]. Grid is weak[3][5]. Both[1, 2]."
+
+
+def test_critic_approves_when_only_minor_issues():
+    minor_only = {"issues": [{"severity": "minor", "problem": "Rounds 23.4% to 23%."}]}
+    update = run_critic(critic_state(GOOD_DRAFT), FakeLLM(verdicts=[minor_only]), max_revisions=2)
+    assert update["critique"] == {"approved": True, "issues": []}
+    assert update["events"][0]["data"]["minor_issues"] == ["Rounds 23.4% to 23%."]
+
+
+def test_critic_rejects_on_major_issue_and_keeps_minor_separate():
+    mixed = {"issues": [{"severity": "major", "problem": "Invented 40% figure."},
+                        {"severity": "minor", "problem": "Loose wording."}]}
+    update = run_critic(critic_state(GOOD_DRAFT), FakeLLM(verdicts=[mixed]), max_revisions=2)
+    assert update["critique"] == {"approved": False, "issues": ["Invented 40% figure."]}

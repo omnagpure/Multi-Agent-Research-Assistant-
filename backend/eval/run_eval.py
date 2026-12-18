@@ -69,6 +69,11 @@ def evaluate_run(topic: str, state: dict, seconds: float) -> dict:
         "llm_calls": sum(1 for e in state["events"] if e["agent"] in ("planner", "writer", "critic")),
         "seconds": round(seconds, 1),
         "words": len(draft.split()),
+        # What the Critic said each round, so rejections can be inspected later
+        "critic_rounds": [
+            {"issues": e["data"].get("issues", []), "minor": e["data"].get("minor_issues", [])}
+            for e in critic_events
+        ],
     }
 
 
